@@ -1,0 +1,82 @@
+{
+ "fp@146": {
+  "config": "fp",
+  "seqs": 146,
+  "ppl": 9.649448123697093,
+  "bits": [
+   16,
+   16
+  ],
+  "rotate": false,
+  "R4": false
+ },
+ "w4a4_rot@146": {
+  "config": "w4a4_rot",
+  "seqs": 146,
+  "ppl": 16.386176332243696,
+  "bits": [
+   4,
+   4
+  ],
+  "rotate": true,
+  "R4": true
+ },
+ "w4a4_rot_noR4@146": {
+  "config": "w4a4_rot_noR4",
+  "seqs": 146,
+  "ppl": 153.19167604867272,
+  "bits": [
+   4,
+   4
+  ],
+  "rotate": true,
+  "R4": false
+ },
+ "w4a4@146": {
+  "config": "w4a4",
+  "seqs": 146,
+  "ppl": 7527.887747981709,
+  "bits": [
+   4,
+   4
+  ],
+  "rotate": false,
+  "R4": false
+ },
+ "w4a4_R4only@4": {
+  "config": "w4a4_R4only",
+  "seqs": 4,
+  "seed": 0,
+  "ppl": 2511.1899993994093,
+  "bits": [
+   4,
+   4
+  ],
+  "rotate": false,
+  "R4": true
+ },
+ "fp_rot@4": {
+  "config": "fp_rot",
+  "seqs": 4,
+  "seed": 0,
+  "ppl": 10.74291844611454,
+  "bits": [
+   16,
+   16
+  ],
+  "rotate": true,
+  "R4": true
+ },
+ "w4a4_R4only@146": {
+  "config": "w4a4_R4only",
+  "seqs": 146,
+  "seed": 0,
+  "ppl": 2579.17479143808,
+  "bits": [
+   4,
+   4
+  ],
+  "rotate": false,
+  "R4": true
+ }
+}

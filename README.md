@@ -217,15 +217,83 @@ are the paper's formats (Appendix A: sign + magnitude, subnormals, 255 values, f
 - **The indexer's q and k** (the vectors V3.2 rotates) favour INT8 by 1.4-1.9 bits *before* rotating. Rotating widens
   the lead to about 2 bits. So the rotation isn't what makes INT8 win in the indexer; it helps INT8 a little and leaves
   E4M3 unchanged.
-- **Only the MLP's `down_proj` input crosses the line.**
+- **Only the MLP's `down_proj` input crosses the line, against E4M3 with an exact scale.**
   - At layer 2, E4M3 is ahead by 0.28 bits. At layers 0-1, INT8 is ahead by just 0.04-0.11.
   - A rotation moves it to INT8 by 2.4 bits.
   - In V3.2 this input is quantized FP8 without a rotation.
-- **V3.2's power-of-2 (ue8m0) FP8 scales:** within 0.06 bits of plain E4M3, because FP8's relative error doesn't
-  depend on the scale.
+- **Correction (2026-11-19): V3.2's own FP8 is weaker than exact-scale E4M3 on heavy tails.**
+  - V3.2's power-of-2 (ue8m0) scales give 5.24 bits on every tensor here.
+  - Exact-scale E4M3 gives 5.3 on Gaussian-like vectors but up to 5.94 on heavy-tailed ones (the MLP input). An exact
+    scale lands the vector's largest value exactly on FP8's maximum, and in a heavy-tailed vector that one value is most
+    of the signal. A power-of-2 scale leaves it at an arbitrary point in [224, 448].
+  - So against V3.2's actual FP8, INT8 wins on every tensor, including the MLP input (layer 2: 5.67 vs 5.24 bits). An
+    earlier version of this section said the two FP8 variants agree within 0.06 bits; that holds only for the near-Gaussian
+    indexer vectors.
+  - Checked on Student-t vectors: the paper's E4M3 grid matches torch's `float8_e4m3fn` with an exact scale within
+    0.02 bits (5.79 vs 5.78 at 1.3 degrees of freedom); with ue8m0 it is 5.24.
 - **With one scale per tensor (the paper's setting),** FP8 wins on most of these tensors before rotating. A per-vector
   rotation only partly helps there, because per-tensor error is dominated by vectors of very different sizes, which
   this 128-point rotation doesn't change. The numbers are in `results/ds_tails.json`.
+
+## QuaRot's rotations: Qwen2.5-1.5B at W4A4, then DeepSeek's MLP input (`quarot.py`, `ds_rot_mlp.py`, charts 12-13)
+
+[QuaRot](https://arxiv.org/abs/2404.00456) (Ashkboos et al. 2024) uses Hadamard rotations throughout the model so
+weights, activations and the KV cache can go to 4 bits. DeepSeek-V3.2 uses the same trick only in its indexer. Where
+QuaRot puts the rotations:
+- **R1, the residual stream:** fused into the weights, so free at inference. The RMSNorm scales are folded into the
+  next linear layers first ("computational invariance").
+- **R2, per head on V / O:** fused into the weights, free.
+- **R4, the `down_proj` input:** fused into W_down offline, but the activation side runs online at inference.
+- **R3, on Q / K after RoPE:** online, for a 4-bit KV cache. Not used here.
+
+**Replication: Qwen2.5-1.5B-Instruct, WikiText-2 test (146 × 2,048 tokens), round-to-nearest (chart 12).** The setup
+follows the paper's RTN setting:
+- INT4 weights per output channel, with the clipping ratio found by search.
+- INT4 activations per token, with clipping at 0.9.
+- KV cache, embeddings and lm_head kept in full precision.
+
+Rotation sizes: R1 = H12 ⊗ H128 with random signs (1536 = 12·128), R2 = H128, R4 = H140 ⊗ H64 (8960 = 140·64). H12
+and H140 come from the Paley construction. Rotating in full precision changes nothing: perplexity is 10.743 both ways
+on 4 sequences, which checks the rotations are exact.
+
+| | Perplexity |
+|---|---|
+| Full precision | 9.65 |
+| W4A4, no rotation | 7,528 |
+| W4A4, only R4 (the online `down_proj` Hadamard, as one would add to V3.2) | 2,579 |
+| W4A4, QuaRot without R4 (the online `down_proj` Hadamard) | 153 |
+| W4A4, full QuaRot | **16.4** |
+
+For reference, the paper's Llama-2-7B with RTN weights goes from 5.47 to 8.37 (Table 9). A 1.5B model loses more at
+4 bits, and GPTQ weights would close part of the gap. Removing R4, the one rotation that costs time at inference,
+takes perplexity from 16.4 to 153. R4 alone isn't enough at 4 bits (2,579): the rotations work together. One seed of
+the random signs only; a second-seed run was stopped by the machine running low on memory.
+
+**DeepSeek-V3.2-Exp: the online Hadamard on the `down_proj` input (chart 13).**
+- **Setup:** dense layers 0-2, exact fp32 forward from the released weights, 2 texts × 2,048 tokens. The input is
+  quantized inside the forward pass, so errors carry from layer to layer.
+- **Measured:** the error in the down_proj output (mean over layers 0-2) and in the residual stream after each layer.
+
+| Input quantization | down_proj output error | with W·H re-stored in FP8 | Bits of accuracy | Residual-stream error |
+|---|---|---|---|---|
+| FP8, power-of-2 scales per 128 (V3.2's setup) | 1.60% | – | 5.24 | 0.34-0.42% |
+| INT8 per 128 | 0.29% | – | 5.67-5.83 | 0.05-0.08% |
+| FP8 + Hadamard per 128 | 0.70% | 0.78% | 5.24 | 0.28-0.32% |
+| INT8 + Hadamard per 128 | **0.032%** | 0.29% | 7.52-7.65 | 0.009-0.016% |
+| FP8 + full Hadamard (18432 = H12 ⊗ H12 ⊗ H128) | 0.25% | 0.36% | 5.23-5.24 | 0.07-0.08% |
+| INT8 + full Hadamard | 0.050% | 0.25% | 7.38-7.62 | 0.011-0.026% |
+
+- **INT8 already beats V3.2's FP8 here without a rotation:** 5.6× less output error. A Hadamard per 128 values cuts
+  INT8's error another 9×, to 1/50 of V3.2's FP8.
+- **The rotation also helps FP8's output error (2.3-6.5×) without changing its bits.** FP8's error is relative to each
+  value, so unrotated it lands on the few huge channels, and those carry the most weight in the output. The rotation
+  spreads the error over all channels.
+- **The catch is the weights.** The released W_down is already FP8, so a rotated W·H has to be quantized a second time.
+  That adds about 0.25% and erases most of INT8's rotation gain (0.29% vs 0.29% without rotating). Rotating the master
+  weights before the one FP8 conversion would avoid the double rounding, but this repo only has the released FP8 weights.
+- **Cost on our INT8 down_proj (K = 18432, N = 7168, GTX 1650):** a Hadamard per 128 values, done as a cuBLAS product,
+  adds 2% at 1 token and 3% at 2,048 tokens. The full 18432-point transform adds 2%, 9% and 14% at 1, 16 and 2,048
+  tokens. That's cheaper than in the indexer (9-20%, post 5), because this matmul is much larger.
 
 ## Known limits
 
@@ -261,6 +329,9 @@ python ds_layer0.py
 python ds_layers.py      # downloads ~1.8 GB of fp8 weights once; ~7 min on a GTX 1650
 python fmt_tails.py      # Qualcomm Fig. 5 replication + Student-t sweep (CPU, ~3 min)
 python ds_tails.py       # real V3.2 vectors before / after rotation (~30 s, after ds_layers.py fetched the weights)
+python ds_rot_mlp.py     # online Hadamard on V3.2's down_proj input: errors + cost (~3 min)
+# QuaRot on Qwen2.5-1.5B-Instruct (needs: huggingface-cli download Salesforce/wikitext --repo-type dataset)
+python quarot.py fp w4a4 w4a4_R4only w4a4_rot_noR4 w4a4_rot   # ~13 min per config on a GTX 1650
 cd .. && python make_charts.py
 ```
 

@@ -4,6 +4,7 @@ import json, os
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.ticker import NullFormatter
 
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, "charts"); os.makedirs(OUT, exist_ok=True)
 rows = json.load(open(os.path.join(HERE, "results", "bench.json")))["rows"]
@@ -240,15 +241,15 @@ if os.path.exists(syn) and os.path.exists(dst):
                 "INT8's lead over FP8 (E4M3) in bits, one scale per 128 values, as V3.2 quantizes.\n"
                 "Hollow: the vector as computed. Filled: after the Hadamard rotation",
                 foot="DeepSeek-V3.2-Exp layers 0-3 from the released weights, 2 texts x 2,048 tokens, 512 positions each. Curve: Student-t\n"
-                     "vectors, 1 to infinite degrees of freedom. V3.2's power-of-2 FP8 scales give within 0.06 bits of plain E4M3")
+                     "vectors, 1 to infinite degrees of freedom. FP8 = E4M3, exact scale. V3.2's power-of-2 scales give 5.24 bits on every tensor: INT8 beats that on all")
     ax = fig.add_axes([0.08, 0.2, 0.66, 0.58]); ax.set_xscale("log")
     ax.axhspan(-0.6, 0, color="#f3f2ee", zorder=0); ax.axhline(0, color=INK2, linewidth=1)
     ax.text(2.0, -0.38, "FP8 wins", fontsize=12, color=INK2)
-    from matplotlib.ticker import NullFormatter; ax.xaxis.set_minor_formatter(NullFormatter())
+    ax.xaxis.set_minor_formatter(NullFormatter())
     ax.plot([r["kurtosis"] for r in sw], [r["INT8"] - r["E4M3"] for r in sw], "--", color=MUTED, linewidth=2, zorder=2)
     ax.text(11, 0.78, "Student-t (synthetic)", fontsize=11, color=INK2, rotation=-24)
     l2 = next(r for r in D if r["tensor"] == "mlp_down_in" and r["layer"] == 2)["none"]
-    ax.annotate(f"MLP input, layer 2: FP8 ahead by {-adv(l2):.2f} bits.\nRotated: INT8 ahead by "
+    ax.annotate(f"MLP input, layer 2: E4M3 ahead by {-adv(l2):.2f} bits.\nRotated: INT8 ahead by "
                 f"{adv(next(r for r in D if r['tensor'] == 'mlp_down_in' and r['layer'] == 2)['hadamard']):.1f}",
                 (l2["kurtosis"], adv(l2)), (9, -0.47), fontsize=10.5, color=INK, arrowprops=dict(arrowstyle="-", color=MUTED, lw=1))
     ax.text(5.5, 2.12, "Indexer q, k: INT8 ahead by 1.4-1.9 bits\nbefore rotating, 1.9-2.0 after", fontsize=10.5, color=INK)
@@ -265,4 +266,49 @@ if os.path.exists(syn) and os.path.exists(dst):
     ax.yaxis.grid(True, color=GRID, linewidth=1); ax.set_axisbelow(True)
     ax.legend(loc="upper left", bbox_to_anchor=(1.02, 1.0), frameon=False, fontsize=11.5, title="Hollow -> filled = rotated", title_fontsize=10.5)
     fig.savefig(os.path.join(OUT, "11_deepseek_tails.png")); plt.close(fig)
+qr = os.path.join(HERE, "results", "quarot.json"); drm = os.path.join(HERE, "results", "ds_rot_mlp.json")
+if os.path.exists(qr):
+    # 12. QuaRot (arXiv 2404.00456) replication on Qwen2.5-1.5B-Instruct, W4A4 RTN (experiments/quarot.py)
+    Q = {v["config"] + ("#%d" % v.get("seed", 0)): v["ppl"] for k, v in json.load(open(qr)).items() if v["seqs"] == 146}
+    cfgs = [("Full precision", "fp#0", BASE), ("W4A4, no rotation", "w4a4#0", BASE),
+            ("W4A4, only the online Hadamard\non the down_proj input", "w4a4_R4only#0", BASE),
+            ("W4A4, QuaRot minus that one", "w4a4_rot_noR4#0", BASE), ("W4A4, full QuaRot", "w4a4_rot#0", S1)]
+    cfgs = [c for c in cfgs if c[1] in Q]
+    fig = frame("QuaRot on Qwen2.5-1.5B: 4-bit perplexity from 7,528 to 16",
+                "WikiText-2 perplexity (lower is better), weights and activations in 4 bits, round-to-nearest",
+                foot="WikiText-2 test, 146 x 2,048 tokens. INT4 weights per channel (clip searched), INT4 activations per token "
+                     "(clip 0.9); KV cache, embeddings and lm_head\nin full precision. Rotations: residual stream (H12 x H128, "
+                     "random signs), per head (H128), down_proj input (H140 x H64, online)" + (
+                     f". Second seed: {Q['w4a4_rot#1']:.2f}" if "w4a4_rot#1" in Q else ""))
+    ax = fig.add_axes([0.33, 0.2, 0.6, 0.6]); y = list(range(len(cfgs)))[::-1]; vals = [Q[c[1]] for c in cfgs]
+    ax.barh(y, vals, color=[c[2] for c in cfgs], height=0.62, edgecolor=SURFACE, linewidth=2); ax.set_xscale("log")
+    ax.set_yticks(y); ax.set_yticklabels([c[0] for c in cfgs], fontsize=12.5, color=INK); ax.tick_params(axis="y", length=0)
+    for yi, v in zip(y, vals): ax.text(v * 1.08, yi, f"{v:,.1f}" if v < 100 else f"{v:,.0f}", va="center", fontsize=12.5, color=INK)
+    ax.set_xlim(5, 40000); ax.xaxis.grid(True, color=GRID, linewidth=1); ax.set_axisbelow(True); ax.spines["left"].set_visible(False)
+    ax.set_xticks([10, 100, 1000, 10000]); ax.set_xticklabels(["10", "100", "1,000", "10,000"]); ax.set_xlabel("Perplexity, log scale")
+    ax.xaxis.set_minor_formatter(NullFormatter()); fig.savefig(os.path.join(OUT, "12_quarot_qwen.png")); plt.close(fig)
+if os.path.exists(drm):
+    # 13. QuaRot's online Hadamard on DeepSeek-V3.2's down_proj input (experiments/ds_rot_mlp.py)
+    RM = json.load(open(drm)); rr = RM["rows"]; tm = {r["M"]: r for r in RM["timing"]}
+    mean = lambda rot, fmt, k: 100 * sum(r[k] for r in rr if (r["rot"], r["fmt"]) == (rot, fmt)) / 3
+    cfgs = [("FP8 (V3.2's setup)", "none", "fp8", BASE), ("INT8", "none", "int8", S1),
+            ("FP8 + Hadamard per 128", "had128", "fp8", BASE), ("INT8 + Hadamard per 128", "had128", "int8", S1),
+            ("FP8 + full Hadamard (QuaRot)", "full", "fp8", BASE), ("INT8 + full Hadamard (QuaRot)", "full", "int8", S1)]
+    fig = frame("Rotated INT8: 50x less MLP error than DeepSeek-V3.2's FP8",
+                "Error in the down_proj output caused by quantizing its input, DeepSeek-V3.2-Exp layers 0-2 (lower is better)",
+                foot=f"Released weights, exact fp32 forward, 2 texts x 2,048 tokens. Label: error if W x H must be re-stored in FP8 "
+                     f"(released weights are already FP8).\nCost of the Hadamard per 128 on our INT8 down_proj (GTX 1650): "
+                     f"+{100 * (tm[1]['int8_down_had128'] / tm[1]['int8_down'] - 1):.0f}% at 1 token, "
+                     f"+{100 * (tm[2048]['int8_down_had128'] / tm[2048]['int8_down'] - 1):.0f}% at 2,048; full Hadamard "
+                     f"+{100 * (tm[2048]['int8_down_full'] / tm[2048]['int8_down'] - 1):.0f}% at 2,048")
+    ax = fig.add_axes([0.3, 0.2, 0.62, 0.6]); y = list(range(len(cfgs)))[::-1]; vals = [mean(r, f, "mlp_err") for _, r, f, _ in cfgs]
+    ax.barh(y, vals, color=[c[3] for c in cfgs], height=0.62, edgecolor=SURFACE, linewidth=2); ax.set_xscale("log")
+    ax.set_yticks(y); ax.set_yticklabels([c[0] for c in cfgs], fontsize=12.5, color=INK); ax.tick_params(axis="y", length=0)
+    for yi, v, (_, r, f, _) in zip(y, vals, cfgs):
+        extra = f"   ({mean(r, f, 'mlp_err_w8'):.2f}% with W x H in FP8)" if r != "none" else ""
+        ax.text(v * 1.1, yi, f"{v:.3f}%" + extra, va="center", fontsize=12, color=INK)
+    ax.set_xlim(0.02, 20); ax.xaxis.grid(True, color=GRID, linewidth=1); ax.set_axisbelow(True); ax.spines["left"].set_visible(False)
+    ax.set_xticks([0.03, 0.1, 0.3, 1, 3]); ax.set_xticklabels(["0.03", "0.1", "0.3", "1", "3"]); ax.set_xlim(0.02, 8)
+    ax.set_xlabel("down_proj output error, % (mean over layers 0-2), log scale")
+    ax.xaxis.set_minor_formatter(NullFormatter()); fig.savefig(os.path.join(OUT, "13_deepseek_mlp_rotation.png")); plt.close(fig)
 print("wrote", sorted(os.listdir(OUT)))
