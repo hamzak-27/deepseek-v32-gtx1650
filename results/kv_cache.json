@@ -1,0 +1,149 @@
+{
+ "tokens": 131072,
+ "rows": [
+  {
+   "model": "Llama 3.1 8B",
+   "attention": "GQA, 8 KV heads",
+   "bytes_per_token": 131072,
+   "fixed_state_MiB": 0.0,
+   "kv_GiB_at_128K": 16.0,
+   "weights_GiB": 14.957040548324585,
+   "kv_over_weights": 1.0697303352428393,
+   "seqs_in_80GB": 4,
+   "note": "32 layers x 8 KV heads x 128 x (K, V) x bf16",
+   "by_length": {
+    "1024": 0.125,
+    "8192": 1.0,
+    "32768": 4.0,
+    "131072": 16.0,
+    "1048576": 128.0
+   }
+  },
+  {
+   "model": "Llama 3.1 70B",
+   "attention": "GQA, 8 KV heads",
+   "bytes_per_token": 327680,
+   "fixed_state_MiB": 0.0,
+   "kv_GiB_at_128K": 40.0,
+   "weights_GiB": 131.50274753570557,
+   "kv_over_weights": 0.3041761541076487,
+   "seqs_in_80GB": 1,
+   "note": "80 layers",
+   "by_length": {
+    "1024": 0.3125,
+    "8192": 2.5,
+    "32768": 10.0,
+    "131072": 40.0,
+    "1048576": 320.0
+   }
+  },
+  {
+   "model": "Llama 3.1 405B",
+   "attention": "GQA, 8 KV heads",
+   "bytes_per_token": 516096,
+   "fixed_state_MiB": 0.0,
+   "kv_GiB_at_128K": 63.0,
+   "weights_GiB": 756.0476660728455,
+   "kv_over_weights": 0.08332807946784922,
+   "seqs_in_80GB": 1,
+   "note": "126 layers",
+   "by_length": {
+    "1024": 0.4921875,
+    "8192": 3.9375,
+    "32768": 15.75,
+    "131072": 63.0,
+    "1048576": 504.0
+   }
+  },
+  {
+   "model": "Llama 3.1 8B if MHA",
+   "attention": "MHA, 32 heads",
+   "bytes_per_token": 524288,
+   "fixed_state_MiB": 0.0,
+   "kv_GiB_at_128K": 64.0,
+   "weights_GiB": null,
+   "kv_over_weights": null,
+   "seqs_in_80GB": 1,
+   "note": "no GQA: what GQA saves (4x)",
+   "by_length": {
+    "1024": 0.5,
+    "8192": 4.0,
+    "32768": 16.0,
+    "131072": 64.0,
+    "1048576": 512.0
+   }
+  },
+  {
+   "model": "DeepSeek-V3 (671B)",
+   "attention": "MLA",
+   "bytes_per_token": 70272,
+   "fixed_state_MiB": 0.0,
+   "kv_GiB_at_128K": 8.578125,
+   "weights_GiB": 624.9174475669861,
+   "kv_over_weights": 0.01372681309090909,
+   "seqs_in_80GB": 8,
+   "note": "61 layers x (512 latent + 64 RoPE) x bf16",
+   "by_length": {
+    "1024": 0.0670166015625,
+    "8192": 0.5361328125,
+    "32768": 2.14453125,
+    "131072": 8.578125,
+    "1048576": 68.625
+   }
+  },
+  {
+   "model": "DeepSeek-V3.2 (671B)",
+   "attention": "MLA, FP8 cache + indexer",
+   "bytes_per_token": 48068,
+   "fixed_state_MiB": 0.0,
+   "kv_GiB_at_128K": 5.86767578125,
+   "weights_GiB": 624.9174475669861,
+   "kv_over_weights": 0.009389521454545455,
+   "seqs_in_80GB": 12,
+   "note": "656 B latent (FP8) + 132 B indexer key per layer",
+   "by_length": {
+    "1024": 0.045841217041015625,
+    "8192": 0.366729736328125,
+    "32768": 1.4669189453125,
+    "131072": 5.86767578125,
+    "1048576": 46.94140625
+   }
+  },
+  {
+   "model": "DeepSeek-V3 if MHA",
+   "attention": "MHA, 128 heads",
+   "bytes_per_token": 4997120,
+   "fixed_state_MiB": 0.0,
+   "kv_GiB_at_128K": 610.0,
+   "weights_GiB": null,
+   "kv_over_weights": null,
+   "seqs_in_80GB": 0,
+   "note": "per-head K (128 nope + 64 rope) and V (128)",
+   "by_length": {
+    "1024": 4.765625,
+    "8192": 38.125,
+    "32768": 152.5,
+    "131072": 610.0,
+    "1048576": 4880.0
+   }
+  },
+  {
+   "model": "Kimi Linear (48B-A3B)",
+   "attention": "hybrid: 7 MLA + 20 KDA",
+   "bytes_per_token": 8064,
+   "fixed_state_MiB": 41.40625,
+   "kv_GiB_at_128K": 1.024810791015625,
+   "weights_GiB": 89.40696716308594,
+   "kv_over_weights": 0.011462314666666666,
+   "seqs_in_80GB": 72,
+   "note": "7 MLA layers grow with length; 20 KDA layers hold a fixed 2 MiB state each",
+   "by_length": {
+    "1024": 0.048126220703125,
+    "8192": 0.101959228515625,
+    "32768": 0.286529541015625,
+    "131072": 1.024810791015625,
+    "1048576": 7.915435791015625
+   }
+  }
+ ]
+}

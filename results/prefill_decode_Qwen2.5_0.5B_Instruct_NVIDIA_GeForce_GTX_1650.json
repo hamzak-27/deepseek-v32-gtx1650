@@ -1,0 +1,87 @@
+{
+ "model": "Qwen/Qwen2.5-0.5B-Instruct",
+ "dtype": "float32",
+ "gpu": "NVIDIA GeForce GTX 1650",
+ "params": 357897216,
+ "weight_bytes": 1976131072,
+ "kv_bytes_per_token": 24576,
+ "bandwidth_GBs": 128,
+ "peak_TFLOPs": 3.0,
+ "steps": 32,
+ "torch": "2.6.0+cu124",
+ "rows": [
+  {
+   "B": 1,
+   "prompt": 512,
+   "prefill_ms": 195.36849996075034,
+   "decode_ms_per_step": 57.41899996064603,
+   "prefill_tok_s": 2620.6885966922055,
+   "decode_tok_s": 17.4158379749801,
+   "decode_floor_ms": 15.5399,
+   "prefill_floor_ms": 122.162249728,
+   "decode_bw_GBs": 34.64196871006634,
+   "prefill_TFLOPs": 1.8758743055181744
+  },
+  {
+   "B": 2,
+   "prompt": 512,
+   "prefill_ms": 506.1070000519976,
+   "decode_ms_per_step": 50.77309999614954,
+   "prefill_tok_s": 2023.2875654649984,
+   "decode_tok_s": 39.390937330036444,
+   "decode_floor_ms": 15.641276,
+   "prefill_floor_ms": 244.324499456,
+   "decode_bw_GBs": 39.431969451379395,
+   "prefill_TFLOPs": 1.4482579736946815
+  },
+  {
+   "B": 4,
+   "prompt": 512,
+   "prefill_ms": 998.9373999414966,
+   "decode_ms_per_step": 51.53890000656247,
+   "prefill_tok_s": 2050.178519815098,
+   "decode_tok_s": 77.61128001355632,
+   "decode_floor_ms": 15.844028,
+   "prefill_floor_ms": 488.648998912,
+   "decode_bw_GBs": 39.349609396820064,
+   "prefill_TFLOPs": 1.4675063690896488
+  },
+  {
+   "B": 8,
+   "prompt": 512,
+   "prefill_ms": 1568.1949000572786,
+   "decode_ms_per_step": 58.05749993305653,
+   "prefill_tok_s": 2611.9202401757543,
+   "decode_tok_s": 137.79442809670476,
+   "decode_floor_ms": 16.249532,
+   "prefill_floor_ms": 977.297997824,
+   "decode_bw_GBs": 35.82551950046565,
+   "prefill_TFLOPs": 1.8695979647459078
+  },
+  {
+   "B": 16,
+   "prompt": 512,
+   "prefill_ms": 4409.5812001032755,
+   "decode_ms_per_step": 82.21689995843917,
+   "prefill_tok_s": 1857.7727970647502,
+   "decode_tok_s": 194.607191563876,
+   "decode_floor_ms": 17.06054,
+   "prefill_floor_ms": 1954.595995648,
+   "decode_bw_GBs": 26.560830207705354,
+   "prefill_TFLOPs": 1.3297834240600142
+  },
+  {
+   "B": 32,
+   "prompt": 512,
+   "prefill_ms": 139062.91340000462,
+   "decode_ms_per_step": 1323.665399919264,
+   "prefill_tok_s": 117.81717784721354,
+   "decode_tok_s": 24.175293848393874,
+   "decode_floor_ms": 18.682556,
+   "prefill_floor_ms": 3909.191991296,
+   "decode_bw_GBs": 1.806625124556296,
+   "prefill_TFLOPs": 0.08433287989698919,
+   "invalid": "GPU memory full: Windows spilled to system RAM (prefill 139 s, decode 1.3 s/step); not a real measurement"
+  }
+ ]
+}

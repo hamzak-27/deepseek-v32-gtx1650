@@ -1,0 +1,9 @@
+model,attention,bytes per token,fixed state (MiB),KV cache at 128K (GiB),weights (GiB),KV / weights,sequences in 80 GB,note
+Llama 3.1 8B,"GQA, 8 KV heads",131072,0.0,16.0,15.0,1.07,4,"32 layers x 8 KV heads x 128 x (K, V) x bf16"
+Llama 3.1 70B,"GQA, 8 KV heads",327680,0.0,40.0,131.5,0.304,1,80 layers
+Llama 3.1 405B,"GQA, 8 KV heads",516096,0.0,63.0,756.0,0.083,1,126 layers
+Llama 3.1 8B if MHA,"MHA, 32 heads",524288,0.0,64.0,,,1,no GQA: what GQA saves (4x)
+DeepSeek-V3 (671B),MLA,70272,0.0,8.578,624.9,0.014,8,61 layers x (512 latent + 64 RoPE) x bf16
+DeepSeek-V3.2 (671B),"MLA, FP8 cache + indexer",48068,0.0,5.868,624.9,0.009,12,656 B latent (FP8) + 132 B indexer key per layer
+DeepSeek-V3 if MHA,"MHA, 128 heads",4997120,0.0,610.0,,,0,per-head K (128 nope + 64 rope) and V (128)
+Kimi Linear (48B-A3B),hybrid: 7 MLA + 20 KDA,8064,41.41,1.025,89.4,0.011,72,7 MLA layers grow with length; 20 KDA layers hold a fixed 2 MiB state each
