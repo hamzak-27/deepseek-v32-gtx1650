@@ -311,4 +311,36 @@ if os.path.exists(drm):
     ax.set_xticks([0.03, 0.1, 0.3, 1, 3]); ax.set_xticklabels(["0.03", "0.1", "0.3", "1", "3"]); ax.set_xlim(0.02, 8)
     ax.set_xlabel("down_proj output error, % (mean over layers 0-2), log scale")
     ax.xaxis.set_minor_formatter(NullFormatter()); fig.savefig(os.path.join(OUT, "13_deepseek_mlp_rotation.png")); plt.close(fig)
+pd = os.path.join(HERE, "results", "prefill_decode_Qwen2.5_1.5B_Instruct_Tesla_T4.json")
+if os.path.exists(pd):
+    # 14. Prefill vs decode on a T4 (experiments/prefill_decode.py, run from notebooks/prefill_decode_colab.ipynb)
+    PD = json.load(open(pd)); R = {r["B"]: r for r in PD["rows"]}; Bs = sorted(R); x = list(range(len(Bs)))
+    r1, r32 = R[1], R[32]
+    fig = frame(f"Decoding for 32 users costs the same as for 1. Prefill costs {r32['prefill_ms'] / r1['prefill_ms']:.0f}x.",
+                "Qwen2.5-1.5B-Instruct, FP16, Tesla T4: time for each phase as the batch grows (lower is better)",
+                foot=f"Our own Qwen2 forward in eager PyTorch (SDPA attention, KV cache), {r1['prompt']}-token prompts, "
+                     f"median of {PD['steps']} decode steps, best of 2 runs. torch {PD['torch'].split('+')[0]}, Colab.\n"
+                     f"Memory floor = (weights {PD['weight_bytes'] / 1e9:.1f} GB + KV cache read) / {PD['bandwidth_GBs']} GB/s. "
+                     f"Prefill runs at {min(r['prefill_TFLOPs'] for r in R.values()):.0f}-"
+                     f"{max(r['prefill_TFLOPs'] for r in R.values()):.0f} TFLOP/s of the T4's {PD['peak_TFLOPs']:.0f} peak.")
+    for k, (left, key, scale, unit, ttl, col) in enumerate([
+            (0.07, "prefill_ms", 1e-3, "s", "Prefill: read every user's prompt", S2),
+            (0.56, "decode_ms_per_step", 1, "ms", "Decode: one new token for every user", S1)]):
+        ax = fig.add_axes([left, 0.17, 0.4, 0.6]); v = [R[b][key] * scale for b in Bs]
+        ax.bar(x, v, color=col, width=0.66, edgecolor=SURFACE, linewidth=2)
+        ax.set_xticks(x); ax.set_xticklabels([str(b) for b in Bs]); ax.set_xlabel("Users in the batch")
+        ax.yaxis.grid(True, color=GRID, linewidth=1); ax.set_axisbelow(True); ax.spines["left"].set_visible(False)
+        ax.tick_params(axis="both", length=0); ax.set_ylabel(f"Time per step, {unit}" if k else "Time, s")
+        ax.set_title(ttl, loc="left", fontsize=14, color=INK, pad=10); ax.set_ylim(0, max(v) * 1.15)
+        for i, b in enumerate(Bs):
+            if b in (1, 32, Bs[-1]):
+                lab = f"{v[i]:.2f}" if not k else f"{v[i]:.0f} ms\n{R[b]['decode_tok_s']:,.0f} tok/s"
+                ax.text(i, v[i] + max(v) * 0.015, lab, ha="center", va="bottom", fontsize=11.5, color=INK)
+        if k:
+            fl = [R[b]["decode_floor_ms"] for b in Bs]
+            ax.plot(x, fl, color=INK2, linewidth=2, linestyle=(0, (4, 3)))
+            ax.annotate("memory floor: the fastest the T4\ncould read the weights + KV cache", xy=(2, fl[2]),
+                        xytext=(0.6, max(v) * 0.72), fontsize=11, color=INK2,
+                        arrowprops=dict(arrowstyle="-", color=INK2, linewidth=1))
+    fig.savefig(os.path.join(OUT, "14_prefill_decode_t4.png")); plt.close(fig)
 print("wrote", sorted(os.listdir(OUT)))
